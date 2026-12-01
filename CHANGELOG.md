@@ -2,6 +2,18 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.26.0
+
+- **CHECK FOR UPDATES,** as you asked for every PR7 plug-in, the same as the studio got in 0.296.0 to 0.299.1. It's on the SETTINGS page, under ABOUT.
+  - **Click it** and PR7-X asks GitHub whether there's a newer release. It says UP TO DATE, or "0.27.0 IS READY" with the notes of every version since yours, and three choices: **UPDATE**, **DOWNLOAD ONLY** or **LATER**.
+  - **A quiet check:** when you open a PR7-X window, at most once a day, it asks by itself. If there's a newer version it only lights the key (UPDATE READY) and puts a small dot on SETTINGS in the header; it never pops anything up. Untick CHECK ONCE A DAY to turn it off.
+  - **UPDATE** downloads the zip into Documents\Paragon\Paragon PR7-X\Updates (with a progress bar and CANCEL; a failed or cut-off download is deleted) and unpacks it. Windows won't let a plug-in replace itself while your DAW has it loaded, so a small helper waits for your DAW to close, then copies the new Paragon PR7-X.vst3 over the old one. The page says "THE UPDATE INSTALLS WHEN YOU CLOSE <your DAW>". On Windows a small black window sits open until then: leave it open, because it does the copy and then closes by itself. Nothing is restarted.
+  - **If the VST3 folder needs administrator rights** (C:\Program Files\Common Files\VST3 usually does), the helper can't write there. PR7-X says so and opens the unpacked folder, so you can copy Paragon PR7-X.vst3 across yourself after closing the DAW. Windows will ask you to confirm.
+  - **The next time you open PR7-X** after the version went up, it says "UPDATED TO x.y.z" once. If the copy didn't happen, it says so and points to "update log.txt" in the Updates folder.
+  - **DOWNLOAD ONLY** saves the zip and leaves installing to you, as before.
+- **How it's built:** the update code is the studio's own, copied unchanged, so a fix there carries straight over. Only PR7-X's details are its own: this repository, its zip names, its folder, and finding where the loaded plug-in is installed.
+- **What I couldn't check here:** the actual swap inside a real DAW on Windows. The steps are tested on Linux: asking GitHub, downloading the real 0.25.0 zip, unpacking it, and a helper that waits for a stand-in "DAW" process to end and then copies a bundle over. The Windows script is checked as text only. The first real update you do, from 0.26.0 to the next version, is the true test. If anything goes wrong, "update log.txt" in Documents\Paragon\Paragon PR7-X\Updates says what happened.
+
 ## 0.25.0
 
 - **DOMINION has a second engine, REFINED, fitted to soothe 3 from your 28 renders,** as you asked: "as perfectly as possible", added as a new mode, with look-ahead.

@@ -307,7 +307,8 @@ void SelectedRigPanel::mouseUp (const juce::MouseEvent& event)
 
 //==============================================================================
 SettingsPage::SettingsPage (ParagonX1AudioProcessor& p)
-    : processor (p)
+    : processor (p),
+      updatePanel (std::make_unique<PluginUpdates::Settings>())
 {
     reference.setRange (430.0, 450.0, 1.0);
     reference.setTextValueSuffix (" Hz");
@@ -333,8 +334,39 @@ SettingsPage::SettingsPage (ParagonX1AudioProcessor& p)
     Finish::changes().addChangeListener (this);
     showFinish();
 
-    for (auto* component : std::initializer_list<juce::Component*> { &reference, &openFolder, &obsidian, &aurora })
+    for (auto* component : std::initializer_list<juce::Component*> { &reference, &openFolder, &obsidian, &aurora, &checkUpdates, &autoUpdates })
         addAndMakeVisible (component);
+
+    // CHECK FOR UPDATES (0.26.0): asks GitHub and opens its page with the answer. Lit (UPDATE READY) when a
+    // check, the quiet one included, found a newer version.
+    checkUpdates.setTooltip ("Asks GitHub whether a newer Paragon PR7-X has been released");
+    checkUpdates.onClick = [this]
+    {
+        if (! updatePanel.hasSomethingToShow())   // (otherwise a download or an answer is showing: back to it)
+            updatePanel.check (false);
+        updatePanel.setVisible (true);
+    };
+    autoUpdates.setTooltip ("When a PR7-X window opens, asks GitHub quietly at most once a day, and lights CHECK FOR UPDATES if there's a newer version");
+    autoUpdates.setColour (juce::ToggleButton::textColourId, ParagonColours::text);
+    autoUpdates.setColour (juce::ToggleButton::tickColourId, ParagonColours::accent);
+    autoUpdates.setColour (juce::ToggleButton::tickDisabledColourId, ParagonColours::textDim);
+    autoUpdates.setToggleState (updatePanel.getSettings().autoCheck(), juce::dontSendNotification);
+    autoUpdates.onClick = [this] { updatePanel.getSettings().setAutoCheck (autoUpdates.getToggleState()); };
+    updatePanel.onLitChanged = [this]
+    {
+        showUpdateKey();
+        if (onUpdateLitChanged)
+            onUpdateLitChanged();
+    };
+    updatePanel.onClose = [this] { updatePanel.setVisible (false); };
+    addChildComponent (updatePanel);
+    showUpdateKey();
+}
+
+void SettingsPage::showUpdateKey()
+{
+    checkUpdates.setButtonText (updatePanel.isLit() ? "UPDATE READY" : "CHECK FOR UPDATES");
+    styleButton (checkUpdates, updatePanel.isLit());
 }
 
 SettingsPage::~SettingsPage()
@@ -381,6 +413,7 @@ void SettingsPage::paint (juce::Graphics& g)
              juce::String ("Paragon PR7-X v") + JucePlugin_VersionString
                  + ". Free and open source under the GNU AGPLv3.\n"
                    "Built with JUCE (AGPLv3) and the Inter typeface (SIL OFL).");
+    // (CHECK FOR UPDATES and its toggle sit under ABOUT's text.)
 }
 
 void SettingsPage::resized()
@@ -401,4 +434,9 @@ void SettingsPage::resized()
     const auto buttonWidth = juce::jmin (150, (finishButtons.getWidth() - 12) / 2);
     obsidian.setBounds (finishButtons.removeFromLeft (buttonWidth));
     aurora.setBounds (finishButtons.withTrimmedLeft (12).removeFromLeft (buttonWidth));
+
+    auto updateRow = aboutArea.reduced (24, 18).withTrimmedTop (100).removeFromTop (32);
+    checkUpdates.setBounds (updateRow.removeFromLeft (200));
+    autoUpdates.setBounds (updateRow.withTrimmedLeft (16).removeFromLeft (200));
+    updatePanel.setBounds (getLocalBounds());
 }

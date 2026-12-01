@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.24)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version")
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "macOS architectures")
 
-project(ParagonX1 VERSION 0.25.0 LANGUAGES C CXX)
+project(ParagonX1 VERSION 0.26.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -31,6 +31,7 @@ juce_add_plugin(ParagonX1
     NEEDS_MIDI_OUTPUT        FALSE
     IS_MIDI_EFFECT           FALSE
     VST3_CATEGORIES          Fx Tools   # a utility, so DAWs file it with the tools
+    NEEDS_CURL               TRUE    # (0.26.0) CHECK FOR UPDATES: JUCE_USE_CURL=1 and libcurl on Linux only (libcurl4-openssl-dev); Windows uses WinINet, macOS its own
     COPY_PLUGIN_AFTER_BUILD  FALSE)
 
 # Inter (SIL Open Font License, see resources/fonts/OFL-LICENSE.txt), built
@@ -48,6 +49,7 @@ target_sources(ParagonX1
         source/Parameters.cpp
         source/PluginProcessor.cpp
         source/PluginEditor.cpp
+        source/PluginUpdates.cpp
         source/dsp/PitchDetector.cpp
         source/dsp/Tuner.cpp
         source/dsp/dominion/Dominion.cpp
@@ -98,14 +100,15 @@ target_sources(ParagonX1
         source/ui/PerformanceControls.cpp
         source/ui/MainView.cpp
         source/ui/ParagonLookAndFeel.cpp
-        source/ui/Finish.cpp)
+        source/ui/Finish.cpp
+        source/ui/UpdatePanel.cpp
+        source/engine/Updates.cpp)   # CHECK FOR UPDATES (0.26.0): copied unchanged from PR7-S 0.299.1
 
 target_include_directories(ParagonX1 PUBLIC source)
 
 target_compile_definitions(ParagonX1
     PUBLIC
         JUCE_WEB_BROWSER=0
-        JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0
         JUCE_USE_MP3AUDIOFORMAT=1)   # EQ Match can load MP3s as references
 

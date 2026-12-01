@@ -311,6 +311,27 @@ MainView::MainView (ParagonX1AudioProcessor& processorToShow)
     addChildComponent (rigBrowser);
     addChildComponent (settingsPage);
 
+    // CHECK FOR UPDATES (0.26.0): a newer version found puts a dot on the header's SETTINGS. When a window
+    // opens in a DAW (not in the tests, which have no plug-in wrapper): "UPDATED TO x.y.z" once after an
+    // update, else the quiet check, at most once a day.
+    settingsPage.onUpdateLitChanged = [this]
+    {
+        settingsTab.setBadge (settingsPage.getUpdatePanel().isLit());
+        settingsButton.setBadge (settingsPage.getUpdatePanel().isLit());
+    };
+    if (audioProcessor.wrapperType != juce::AudioProcessor::wrapperType_Undefined)
+    {
+        auto& updates = settingsPage.getUpdatePanel();
+        updates.setAutomatic (true);
+        if (updates.showJustInstalled())
+        {
+            updates.setVisible (true);
+            showPage (Page::settings);
+        }
+        else
+            updates.checkIfDue();
+    }
+
     selectBlock (eqBlock);
 
     audioProcessor.rigBroadcaster.addChangeListener (this);
