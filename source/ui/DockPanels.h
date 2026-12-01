@@ -4,6 +4,7 @@
 
 #include "PluginProcessor.h"
 #include "ui/Icons.h"
+#include "ui/UpdatePanel.h"
 
 // The panels along the bottom of the PROCESSOR page, as in the mockup:
 //
@@ -92,8 +93,18 @@ public:
     void resized() override;
     void visibilityChanged() override;
 
+    // CHECK FOR UPDATES (0.26.0), in ABOUT. Its page covers this one while it has something to say.
+    UpdatePanel& getUpdatePanel() { return updatePanel; }
+    juce::TextButton& getCheckUpdatesKey() { return checkUpdates; }
+    juce::ToggleButton& getAutoUpdatesToggle() { return autoUpdates; }
+    std::function<void()> onUpdateLitChanged;   // (the header's SETTINGS shows it too)
+
 private:
     ParagonX1AudioProcessor& processor;
+    juce::TextButton checkUpdates { "CHECK FOR UPDATES" };
+    juce::ToggleButton autoUpdates { "CHECK ONCE A DAY" };
+    UpdatePanel updatePanel;
+    void showUpdateKey();
     juce::Slider reference { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     juce::TextButton openFolder { "OPEN RIGS FOLDER" };
     juce::TextButton obsidian { "OBSIDIAN" }, aurora { "AURORA" };   // the finishes (Pearl White retired in 0.24.0)

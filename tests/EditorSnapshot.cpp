@@ -12,6 +12,7 @@
 #include "ui/MarsPage.h"
 #include "ui/StereoPage.h"
 #include "ui/Finish.h"
+#include "ui/DockPanels.h"
 #include "ui/Footswitch.h"
 #include "ui/RackUnit.h"
 #include "ui/ParagonLookAndFeel.h"
@@ -85,6 +86,22 @@ Type* findType (juce::Component& parent)
         if (auto* found = findType<Type> (*child))
             return found;
     return nullptr;
+}
+
+namespace
+{
+    template <typename Type>
+    Type* findFirstOf (juce::Component& parent)
+    {
+        for (auto* child : parent.getChildren())
+        {
+            if (auto* t = dynamic_cast<Type*> (child))
+                return t;
+            if (auto* t = findFirstOf<Type> (*child))
+                return t;
+        }
+        return nullptr;
+    }
 }
 
 TEST_CASE ("Render the editor to a PNG", "[.][snapshot]")
@@ -284,6 +301,34 @@ TEST_CASE ("Render the editor to a PNG", "[.][snapshot]")
     if (juce::SystemStats::getEnvironmentVariable ("PARAGON_SNAPSHOT_PAGE", {}) == "settings")
         if (auto* tab = dynamic_cast<juce::Button*> (findById (*editor, "settingsTab")))
             tab->onClick();
+    // CHECK FOR UPDATES (0.26.0): PARAGON_SNAPSHOT_UPDATE=lit (a quiet check found one: the key and the header lit),
+    // ready, uptodate, downloading or waiting (the page), with an answer handed in (no network).
+    if (const auto update = juce::SystemStats::getEnvironmentVariable ("PARAGON_SNAPSHOT_UPDATE", {}); update.isNotEmpty())
+    {
+        if (auto* settingsPage = findFirstOf<SettingsPage> (*editor))
+        {
+            auto& panel = settingsPage->getUpdatePanel();
+            auto source = PluginUpdates::source();
+            source.currentVersion = update == "uptodate" ? "0.27.0" : "0.26.0";
+            panel.setSource (source);
+            juce::String error;
+            const auto releases = paragon::updates::parseReleases (R"([
+              { "tag_name": "v0.27.0", "name": "Paragon PR7-X v0.27.0", "draft": false, "prerelease": false, "html_url": "x",
+                "body": "- **GUILLOTINE's meters are steadier,** an example of a release's notes.\n- **ECHELON** draws its bands a little faster.\n\n## Installing\n\nDownload the zip.",
+                "assets": [ { "name": "ParagonPR7-X-v0.27.0-Windows-VST3.zip", "size": 8000000, "browser_download_url": "w" },
+                            { "name": "ParagonPR7-X-v0.27.0-Linux-VST3.zip", "size": 8000000, "browser_download_url": "l" } ] },
+              { "tag_name": "v0.26.1", "name": "Paragon PR7-X v0.26.1", "draft": false, "prerelease": false, "html_url": "y",
+                "body": "- **CHECK FOR UPDATES** remembers LATER until the next version.", "assets": [] },
+              { "tag_name": "v0.26.0", "name": "Paragon PR7-X v0.26.0", "draft": false, "prerelease": false, "html_url": "z", "body": "ours", "assets": [] } ])", error);
+            const auto answer = paragon::updates::answerFrom (source, releases);
+            panel.showAnswer (answer, update == "lit");
+            if (update == "downloading")
+                panel.showDownloadingForSnapshot (0.62);
+            if (update == "waiting")
+                panel.showWaitingForSnapshot();
+            panel.setVisible (update != "lit");
+        }
+    }
     if (juce::SystemStats::getEnvironmentVariable ("PARAGON_SNAPSHOT_PAGE", {}) == "eq")
     {
         // Its rack unit's EDIT opens its page.

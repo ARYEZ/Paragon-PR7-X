@@ -23,6 +23,9 @@ namespace Finish
     enum class Type { retiredPearlWhite, obsidian, aurora };
     inline const juce::StringArray names { "Pearl White (retired)", "Obsidian", "Aurora" };
 
+    // The small settings file the finish is kept in (CHECK FOR UPDATES keeps its own keys there too, 0.26.0).
+    juce::PropertiesFile::Options settingsOptions();
+
     Type get();
     // `remember` saves it to the settings file (off for tests and snapshots).
     void set (Type, bool remember = true);

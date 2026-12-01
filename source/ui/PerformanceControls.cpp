@@ -17,6 +17,18 @@ void IconButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
     auto bounds = getLocalBounds().toFloat().reduced (0.5f);
     const auto on = getToggleState();
 
+    const juce::ScopeGuard drawBadge { [&]   // (last, over the lit tab's fill; in the corner the icon and text don't reach)
+    {
+        if (! badge)
+            return;
+        const auto r = juce::jmax (3.0f, bounds.getHeight() * 0.09f);
+        const juce::Point<float> centre (bounds.getRight() - r - 2.0f, bounds.getY() + r + 2.0f);
+        g.setColour (ParagonColours::accent.withAlpha (0.35f));
+        g.fillEllipse (juce::Rectangle<float> (r * 4.0f, r * 4.0f).withCentre (centre));
+        g.setColour (juce::Colour (0xffff2d6f).interpolatedWith (ParagonColours::accent, 0.5f));
+        g.fillEllipse (juce::Rectangle<float> (r * 2.0f, r * 2.0f).withCentre (centre));
+    } };
+
     if (on || outlined || down)
     {
         g.setColour (on ? ParagonColours::accentDim.withAlpha (0.55f) : juce::Colour (0xff110e12));
