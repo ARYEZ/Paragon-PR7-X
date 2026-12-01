@@ -316,8 +316,7 @@ TEST_CASE ("Render the editor to a PNG", "[.][snapshot]")
               { "tag_name": "v0.27.0", "name": "Paragon PR7-X v0.27.0", "draft": false, "prerelease": false, "html_url": "x",
                 "body": "- **GUILLOTINE's meters are steadier,** an example of a release's notes.\n- **ECHELON** draws its bands a little faster.\n\n## Installing\n\nDownload the zip.",
                 "assets": [ { "name": "ParagonPR7-X-v0.27.0-Windows-VST3.zip", "size": 8000000, "browser_download_url": "w" },
-                            { "name": "ParagonPR7-X-v0.27.0-Linux-VST3.zip", "size": 8000000, "browser_download_url": "l" },
-                            { "name": "ParagonPR7-X-v0.27.0-macOS-VST3.zip", "size": 8000000, "browser_download_url": "m" } ] },
+                            { "name": "ParagonPR7-X-v0.27.0-Linux-VST3.zip", "size": 8000000, "browser_download_url": "l" } ] },
               { "tag_name": "v0.26.1", "name": "Paragon PR7-X v0.26.1", "draft": false, "prerelease": false, "html_url": "y",
                 "body": "- **CHECK FOR UPDATES** remembers LATER until the next version.", "assets": [] },
               { "tag_name": "v0.26.0", "name": "Paragon PR7-X v0.26.0", "draft": false, "prerelease": false, "html_url": "z", "body": "ours", "assets": [] } ])", error);

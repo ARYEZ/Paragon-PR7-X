@@ -21,7 +21,7 @@ namespace PluginUpdates
         // As .github/workflows/build.yml names them: ParagonPR7-X-${TAG}-${os}-VST3.zip
         s.windowsAsset = "-Windows-VST3.zip";
         s.linuxAsset = "-Linux-VST3.zip";
-        s.macAsset = "-macOS-VST3.zip";
+        s.macAsset = {};   // (no macOS build since 0.26.0: a Mac would be told none is made)
         s.downloadFolder = downloadFolder();
         return s;   // (notes end at "## Installing", the text .github/release-install.md adds to every release)
     }

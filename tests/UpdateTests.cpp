@@ -33,8 +33,6 @@ namespace
         "assets": [
           { "name": "ParagonPR7-X-v0.27.0-Linux-VST3.zip", "size": 9000000,
             "browser_download_url": "https://github.com/ARYEZ/Paragon-PR7-X/releases/download/v0.27.0/ParagonPR7-X-v0.27.0-Linux-VST3.zip" },
-          { "name": "ParagonPR7-X-v0.27.0-macOS-VST3.zip", "size": 12000000,
-            "browser_download_url": "https://github.com/ARYEZ/Paragon-PR7-X/releases/download/v0.27.0/ParagonPR7-X-v0.27.0-macOS-VST3.zip" },
           { "name": "ParagonPR7-X-v0.27.0-Windows-VST3.zip", "size": 8000000,
             "browser_download_url": "https://github.com/ARYEZ/Paragon-PR7-X/releases/download/v0.27.0/ParagonPR7-X-v0.27.0-Windows-VST3.zip" } ] },
       { "tag_name": "v0.26.5", "name": "Paragon PR7-X v0.26.5", "draft": false, "prerelease": false,
@@ -100,7 +98,7 @@ TEST_CASE ("0.26.0: PR7-X's update source: this repository, this version, its zi
     // As build.yml names them: ParagonPR7-X-${TAG}-${os}-VST3.zip
     CHECK (juce::String ("ParagonPR7-X-v0.26.0-Windows-VST3.zip").endsWith (s.assetEndingFor (Platform::windows)));
     CHECK (juce::String ("ParagonPR7-X-v0.26.0-Linux-VST3.zip").endsWith (s.assetEndingFor (Platform::linux)));
-    CHECK (juce::String ("ParagonPR7-X-v0.26.0-macOS-VST3.zip").endsWith (s.assetEndingFor (Platform::mac)));
+    CHECK (s.assetEndingFor (Platform::mac).isEmpty());   // (no macOS build since 0.26.0)
     CHECK (s.notesEndAt == "## Installing");   // (.github/release-install.md starts with it)
 }
 
@@ -146,7 +144,7 @@ TEST_CASE ("0.26.0 (from PR7-S 0.296.0): GitHub's releases read, drafts and prer
     REQUIRE (list.size() == 4);
     CHECK (list[0].version == "0.27.0");
     CHECK (list[3].version == "0.25.0");
-    REQUIRE (list[0].assets.size() == 3);
+    REQUIRE (list[0].assets.size() == 2);
     CHECK (list[0].assetEndingWith ("-Windows-VST3.zip")->name == "ParagonPR7-X-v0.27.0-Windows-VST3.zip");
 
     juce::String limited;
@@ -168,7 +166,9 @@ TEST_CASE ("0.26.0 (from PR7-S 0.296.0): the answer: newer or not, the notes sin
     REQUIRE (ours.asset.has_value());
     CHECK (ours.asset->name == "ParagonPR7-X-v0.27.0-Windows-VST3.zip");
     CHECK (answerFrom (sourceAt ("0.26.0"), list, Platform::linux).asset->name.endsWith ("-Linux-VST3.zip"));
-    CHECK (answerFrom (sourceAt ("0.26.0"), list, Platform::mac).asset->name.endsWith ("-macOS-VST3.zip"));
+    const auto mac = answerFrom (sourceAt ("0.26.0"), list, Platform::mac);
+    CHECK (! mac.asset.has_value());
+    CHECK (mac.noAsset.contains ("macOS"));
 
     const auto notes = ours.notesText ("## Installing");
     CHECK (notes.startsWith ("0.27.0\nBold news. The code and a link."));
