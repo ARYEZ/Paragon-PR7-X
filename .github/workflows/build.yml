@@ -55,7 +55,9 @@ jobs:
       - name: Validate with pluginval
         shell: bash
         run: |
-          curl -sSL -o pluginval.zip \
+          # -f: an error page (GitHub now and then answers one) fails instead of being saved as the zip;
+          # --retry: a few more tries before the build fails (0.26.0: unzip found no zip, the build failed).
+          curl -fsSL --retry 4 --retry-delay 10 --retry-all-errors -o pluginval.zip \
             "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/${{ matrix.pluginval_zip }}"
           unzip -q pluginval.zip
           PLUGIN="build/ParagonX1_artefacts/Release/VST3/Paragon PR7-X.vst3"
