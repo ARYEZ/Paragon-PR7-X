@@ -63,7 +63,7 @@ namespace
     void line (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> area, float size)
     {
         g.setColour (orange);
-        g.setFont (juce::FontOptions (size * 1.25f));   // MOCKUP: the screens' lettering 1.25 times larger
+        g.setFont (juce::FontOptions (size * 1.4f));   // (0.27.0) 1.4 times its first size; a line too long is squeezed, not cut
         g.drawFittedText (text, area.toNearestInt().expanded (0, juce::roundToInt (size * 0.15f)), juce::Justification::centredLeft, 1, 0.6f);
     }
 
@@ -170,9 +170,9 @@ std::array<RackUnit::Spec, 6> makeRackSpecs (ParagonX1AudioProcessor& p, RackAct
             content.removeFromLeft (content.getWidth() * 0.08f);
             const auto h = content.getHeight() * 0.36f;
             const auto end = drawNumber (g, juce::String (count), content.getTopLeft(), h);
-            line (g, "BANDS", { end + 4.0f, content.getY() + h * 0.45f, content.getRight() - end, h * 0.55f }, h * 0.32f);
+            line (g, "BANDS", { end + 4.0f, content.getY() + h * 0.4f, content.getRight() - end, h * 0.6f }, h * 0.4f);
             column (g, content.withTrimmedTop (h + h * 0.25f),
-                    { "OUT " + textOf (p, eqOutput), "SCALE " + textOf (p, eqGainScale) }, h * 0.33f);
+                    { "OUT " + textOf (p, eqOutput), "SCALE " + textOf (p, eqGainScale) }, h * 0.42f);   // (0.27.0: was 0.33)
         };
         s.readoutState = [&p]
         {
@@ -246,7 +246,7 @@ std::array<RackUnit::Spec, 6> makeRackSpecs (ParagonX1AudioProcessor& p, RackAct
             const auto h = content.getHeight() * 0.36f;
             drawNumber (g, juce::String (valueOf (p, domDepth), 1), content.getTopLeft(), h);
             column (g, content.withTrimmedTop (h + h * 0.25f),
-                    { "DEPTH   " + textOf (p, domMode).toUpperCase() + (valueOf (p, domEngine) > 0.5f ? " REFINED" : " MODE"), "CUT -" + juce::String (deepest(), 1) + " dB" }, h * 0.33f);
+                    { "DEPTH   " + textOf (p, domMode).toUpperCase() + (valueOf (p, domEngine) > 0.5f ? " REFINED" : " MODE"), "CUT -" + juce::String (deepest(), 1) + " dB" }, h * 0.42f);   // (0.27.0: was 0.33)
         };
         s.readoutState = [&p]
         {

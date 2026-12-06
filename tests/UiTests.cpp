@@ -287,17 +287,27 @@ TEST_CASE ("Six rack units, one to a row in the chain's order, each switched by 
     findAll (*editor, racks);
     REQUIRE (racks.size() == 6);
     const juce::StringArray names { "ECHELON", "DOMINION", "CONSTRICTOR", "MARS", "BINARY", "GUILLOTINE" };
-    for (size_t i = 0; i < racks.size(); ++i)
+    // 0.27.0: four show at a time (scrolled to the top, then to the bottom).
+    std::vector<MainView*> views;
+    findAll (*editor, views);
+    REQUIRE (views.size() == 1);
+    for (const auto first : { 0, 2 })
     {
-        INFO (names[(int) i]);
-        CHECK (racks[i]->getSpec().name == names[(int) i]);
-        if (i > 0)
+        views.front()->setFirstRack (first);
+        for (size_t i = (size_t) first; i < (size_t) first + MainView::racksShown; ++i)
         {
-            CHECK (racks[i]->getX() == racks[0]->getX());                                    // stacked, left edges level
-            CHECK (racks[i]->getY() >= racks[i - 1]->getBottom());                           // under the one above, not overlapping
+            INFO (names[(int) i]);
+            CHECK (racks[i]->getSpec().name == names[(int) i]);
+            CHECK (racks[i]->isVisible());
+            if (i > (size_t) first)
+            {
+                CHECK (racks[i]->getX() == racks[(size_t) first]->getX());                   // stacked, left edges level
+                CHECK (racks[i]->getY() >= racks[i - 1]->getBottom());                       // under the one above, not overlapping
+            }
         }
+        CHECK (racks[(size_t) first + MainView::racksShown - 1]->getBottom() <= editor->getChildComponent (0)->getHeight());
     }
-    CHECK (racks[5]->getBottom() <= editor->getChildComponent (0)->getHeight());
+    views.front()->setFirstRack (0);
 
     // The footswitches are the units' POWER switches: no stomps or rig pads any more.
     std::vector<Footswitch*> switches;
@@ -780,6 +790,12 @@ TEST_CASE ("A rack unit redrawn only where a reading moved matches the unit draw
     {
         Finish::set (finish, false);
         CAPTURE (Finish::names[(int) finish], rack->getSpec().name);
+        {
+            std::vector<MainView*> views;   // (0.27.0: four show at a time; this one scrolled into view)
+            findAll (*editor, views);
+            REQUIRE (views.size() == 1);
+            views.front()->showRackUnit ((int) (std::find (racks.begin(), racks.end(), rack) - racks.begin()));
+        }
         REQUIRE (! rack->getBounds().isEmpty());
         // Quiet first, so the readings fall back; then loud sound moves them.
         playNoiseThrough (processor, 400, 0.0f);
@@ -868,4 +884,99 @@ TEST_CASE ("A screen draws the same whatever colour was set before it (its kept 
         for (int x = 0; x < opaque.getWidth(); ++x)
             worst = juce::jmax (worst, std::abs ((int) opaque.getPixelAt (x, y).getRed() - (int) faint.getPixelAt (x, y).getRed()));
     CHECK (worst == 0);
+}
+
+TEST_CASE ("0.27.0: four rack units show at a time, at full size; the wheel, the bar and the chain scroll to the others", "[ui]")
+{
+    ParagonX1AudioProcessor processor;
+    std::unique_ptr<juce::AudioProcessorEditor> editor (processor.createEditor());
+    std::vector<MainView*> views;
+    findAll (*editor, views);
+    REQUIRE (views.size() == 1);
+    auto& view = *views.front();
+    std::vector<RackUnit*> racks;
+    findAll (view, racks);
+    REQUIRE (racks.size() == 6);
+    std::vector<RackScroller*> scrollers;
+    findAll (view, scrollers);
+    REQUIRE (scrollers.size() == 1);
+    auto& scroller = *scrollers.front();
+
+    const auto shown = [&]
+    {
+        juce::String s;
+        for (auto* rack : racks)
+            s << (rack->isVisible() ? "1" : "0");
+        return s;
+    };
+    CHECK (view.getFirstRack() == 0);
+    CHECK (shown() == "111100");
+    // At full size again: drawn in the shape it was designed in (six rows squeezed each to ~65% of its height).
+    const auto shape = (float) racks[0]->getHeight() / (float) racks[0]->getWidth();
+    CHECK_THAT (shape, Catch::Matchers::WithinRel (RackUnit::referenceHeight / RackUnit::referenceWidth, 0.04f));
+    CHECK (RackUnit::lettering >= 1.5f);
+    // The four rows sit one under another, the bar beside them.
+    for (int i = 0; i < 3; ++i)
+        CHECK (racks[(size_t) i]->getBottom() <= racks[(size_t) i + 1]->getY());
+    CHECK (scroller.getX() >= racks[0]->getRight());
+    CHECK (scroller.getY() == racks[0]->getY());
+
+    const auto mouse = [&] (juce::Component& c, juce::Point<float> at)
+    {
+        const auto now = juce::Time::getCurrentTime();
+        return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys::leftButtonModifier,
+                                 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &c, &c, now, at, now, 1, false);
+    };
+    const auto wheel = [&] (juce::Point<float> at, float deltaY)
+    {
+        juce::MouseWheelDetails details {};
+        details.deltaY = deltaY;
+        view.mouseWheelMove (mouse (view, at), details);
+    };
+    const auto overRack = racks[1]->getBounds().getCentre().toFloat();
+
+    // The wheel: a notch down (Windows: 0.47) a unit; it stops at the end; up comes back.
+    wheel (overRack, -0.47f);
+    CHECK (view.getFirstRack() == 1);
+    CHECK (shown() == "011110");
+    wheel (overRack, -0.47f);
+    CHECK (view.getFirstRack() == 2);   // (one notch, one unit: never two)
+    wheel (overRack, -0.47f);
+    CHECK (view.getFirstRack() == 2);
+    CHECK (shown() == "001111");
+    wheel (overRack, 0.47f);
+    CHECK (view.getFirstRack() == 1);
+    // A trackpad's small steps add up to a unit.
+    for (int i = 0; i < 3; ++i)   // (0.21: not yet a unit)
+        wheel (overRack, 0.07f);
+    CHECK (view.getFirstRack() == 1);
+    wheel (overRack, 0.07f);
+    CHECK (view.getFirstRack() == 0);
+    // Not over the rack (the header): nothing.
+    wheel ({ 20.0f, 20.0f }, -0.47f);
+    CHECK (view.getFirstRack() == 0);
+
+    // The bar: clicked below the lit part, it moves there; dragged from the lit part, it follows.
+    const auto h = (float) scroller.getHeight();
+    scroller.mouseDown (mouse (scroller, { (float) scroller.getWidth() * 0.5f, h - 2.0f }));
+    CHECK (view.getFirstRack() == 2);
+    scroller.mouseDown (mouse (scroller, { (float) scroller.getWidth() * 0.5f, 2.0f }));
+    CHECK (view.getFirstRack() == 0);
+    scroller.mouseDown (mouse (scroller, { (float) scroller.getWidth() * 0.5f, h * 0.3f }));   // (on the lit part: nothing yet)
+    CHECK (view.getFirstRack() == 0);
+    scroller.mouseDrag (mouse (scroller, { (float) scroller.getWidth() * 0.5f, h * 0.3f + h / 6.0f }));   // one unit down
+    CHECK (view.getFirstRack() == 1);
+
+    // The chain: a block scrolls its unit into view (and opens its page, as before).
+    std::vector<SignalChain*> chains;
+    findAll (view, chains);
+    REQUIRE (chains.size() == 1);
+    chains.front()->onSelect (5);   // GUILLOTINE
+    CHECK (view.getFirstRack() == 2);
+    chains.front()->onSelect (3);   // MARS: already in view, no scroll
+    CHECK (view.getFirstRack() == 2);
+    chains.front()->onSelect (0);   // ECHELON
+    CHECK (view.getFirstRack() == 0);
+    CHECK (! racks[0]->isVisible());   // (behind ECHELON's page)
+    view.setFirstRack (0);
 }

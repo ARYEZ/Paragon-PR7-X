@@ -332,8 +332,8 @@ void PedalBody::paintBadge (juce::Graphics& g) const
                    juce::Justification::centredLeft,
                    { Finish::ink(), ParagonColours::glow, Finish::stampEdge() });
 
-    g.setFont (juce::FontOptions (lineHeight * 0.27f, juce::Font::bold));
+    g.setFont (juce::FontOptions (lineHeight * 0.36f, juce::Font::bold));   // (0.27.0: was 0.27, the owner: "way too small")
     g.setColour (Finish::printedRed());
-    g.drawText ("UTILITY PROCESSOR", area.withTrimmedTop (4.0f).withHeight (lineHeight * 0.4f),
+    g.drawText ("UTILITY PROCESSOR", area.withTrimmedTop (4.0f).withHeight (lineHeight * 0.5f),
                 juce::Justification::centredLeft, false);
 }

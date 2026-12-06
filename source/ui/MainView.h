@@ -64,15 +64,24 @@ private:
 //   middle:  INPUT | the unit: the display along the top, then six rack units
 //            (ECHELON, DOMINION, CONSTRICTOR, MARS, BINARY, GUILLOTINE), one to a row | OUTPUT
 //   bottom:  SIGNAL CHAIN
-// MOCKUP (not released): the rack's scroll bar: which of the six units show.
-class RackScroller final : public juce::Component
+// The rack's scroll bar (0.27.0): four of the six units show at a time; the
+// lit part is the four shown. Drag it, or click above or below it, to scroll
+// (a whole unit at a time).
+class RackScroller final : public juce::Component,
+                           public juce::SettableTooltipClient
 {
 public:
-    void setRange (int firstShown, int numShown, int total) { first = firstShown; shown = numShown; count = total; repaint(); }
+    void setRange (int firstShown, int numShown, int total);
+    std::function<void (int first)> onScroll;
+
     void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
 
 private:
     int first = 0, shown = 4, count = 6;
+    float grabOffset = 0.0f;   // where in the lit part it was grabbed, in units
+    juce::Rectangle<float> thumb() const;
 };
 
 class MainView final : public juce::Component,
@@ -89,6 +98,14 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     bool keyPressed (const juce::KeyPress&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+
+    // The rack scrolls a whole unit at a time: `first` is the top unit shown (0 to 2).
+    void setFirstRack (int first);
+    int getFirstRack() const noexcept { return firstRack; }
+    static constexpr int racksShown = 4;
+    // Scrolls as little as needed to show `unit` (0 ECHELON ... 5 GUILLOTINE).
+    void showRackUnit (int unit);
 
 private:
     // The blocks in signal-chain order; footswitches, the chain strip and
@@ -147,7 +164,9 @@ private:
     // name and EDIT open its page.
     std::array<std::unique_ptr<RackUnit>, 6> racks;
     RackScroller rackScroller;
-    int firstRack = 0;   // MOCKUP: the top unit shown
+    int firstRack = 0;          // the top unit shown (0.27.0: four at a time)
+    float wheelTravel = 0.0f;   // the mouse wheel's movement not yet turned into a unit's scroll
+    void layoutRacks();
 
     // The tuner's note for the screen
     TunerReader tunerReader;

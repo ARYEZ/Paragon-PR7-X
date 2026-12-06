@@ -260,7 +260,7 @@ void LedDisplay::paint (juce::Graphics& g)
 
     auto infoArea = content.withTrimmedTop (9.0f);
     g.setColour (colour);
-    g.setFont (juce::FontOptions (glass.getHeight() * 0.21f));   // MOCKUP: was 0.17
+    g.setFont (juce::FontOptions (glass.getHeight() * 0.21f));   // (0.27.0: was 0.17)
     if (contents.bank.isEmpty())
     {
         g.drawText ("NOT SAVED", infoArea, juce::Justification::topLeft, false);
