@@ -15,6 +15,7 @@
 #include "ui/DockPanels.h"
 #include "ui/Footswitch.h"
 #include "ui/RackUnit.h"
+#include "ui/MainView.h"
 #include "ui/ParagonLookAndFeel.h"
 
 namespace
@@ -295,6 +296,10 @@ TEST_CASE ("Render the editor to a PNG", "[.][snapshot]")
             }
         });
     }
+    // 0.27.0: PARAGON_SNAPSHOT_RACK_FIRST=n scrolls the rack so unit n (0-2) is at the top.
+    if (const auto first = juce::SystemStats::getEnvironmentVariable ("PARAGON_SNAPSHOT_RACK_FIRST", {}); first.isNotEmpty())
+        if (auto* view = findFirstOf<MainView> (*editor))
+            view->setFirstRack (first.getIntValue());
     if (showPresets)
         if (auto* tab = dynamic_cast<juce::Button*> (findById (*editor, "presetsTab")))
             tab->onClick();

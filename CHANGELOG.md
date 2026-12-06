@@ -2,6 +2,20 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.27.0
+
+- **Bigger lettering on the rack, four units at a time,** as you asked: the text was way too small apart from the unit names.
+  - **Why it was small:** since MARS and BINARY joined in 0.22.0, six units were sharing the height meant for four, so each was drawn at about 65% of its full size, and the small print shrank with it to 5 or 6 pixels.
+  - **Now four units show at a time, each at its full size** (everything on it about 1.5 times larger), and the printed lettering is 1.6 times larger again on top of that: the knob names and values, the key labels, the line under each name and the meter numbers. Together that's about 2.4 times the old size. A label that would no longer fit its space (AUTO GAIN, STEREO IMAGE MONO MAKER) is set just small enough to fit.
+  - **The screens' lettering is 1.4 times larger** (THRESH, RATIO, CORRELATION, LOOK-AHEAD...), and more on ECHELON's and DOMINION's screens, where it started smallest.
+  - **The top of the unit too:** UNDO / REDO / BYPASS / ORACLE, SAVE and SAVE AS, the display's BANK / PRESET line and UTILITY PROCESSOR are all larger.
+- **Scrolling to the other two:**
+  - **The mouse wheel over the rack** moves it one unit per notch. Over a knob, the wheel still turns the knob.
+  - **The bar at the right of the rows** shows which four you're seeing (the lit part). Drag it, or click above or below the lit part.
+  - **Clicking a unit in the SIGNAL CHAIN** scrolls the rack to it, and still opens its page; when you close the page, that unit is in view.
+  - It scrolls a whole unit at a time, so the units always sit squarely on their rows.
+- **Nothing about the sound changed.**
+
 ## 0.26.2
 
 - **The header shows the PR7-X mark alone**, at the left where the word PARAGON was: PARAGON is off every family app's header (the owner's choice). The plug-in's name (how DAWs find it) and the pedal's badge are unchanged.

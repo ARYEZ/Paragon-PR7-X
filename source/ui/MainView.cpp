@@ -51,13 +51,18 @@ namespace
 
     // Since 0.22.0, six rack units share the four rows' height (the owner's
     // Option A): each a little shorter, in the chain's order.
-    constexpr int numRackRows = 6;
+    // Since 0.27.0 (the owner: the lettering was "way too small"), four of
+    // the six show at a time, at their full size (six had shared the four
+    // rows' height, each drawn at ~65%); the rest scroll into view, a whole
+    // unit at a time, so the four raised panels on the buffered body never move.
+    constexpr int numRackRows = MainView::racksShown;
+    constexpr float scrollLane = 22.0f;   // the scroll bar's lane at the rows' right
     juce::Rectangle<float> rackRow (int row)
     {
         const auto top = rowPanel (0).getY(), bottom = rowPanel (3).getBottom();
         const auto gap = 4.0f * mockScale;
         const auto h = (bottom - top - gap * (float) (numRackRows - 1)) / (float) numRackRows;
-        return rowPanel (0).withY (top + (h + gap) * (float) row).withHeight (h);
+        return rowPanel (0).withTrimmedRight (scrollLane * mockScale).withY (top + (h + gap) * (float) row).withHeight (h);
     }
 
     void styleInkLabel (juce::Label& label, float size)
@@ -67,6 +72,60 @@ namespace
         label.setJustificationType (juce::Justification::centred);
         label.setInterceptsMouseClicks (false, false);
     }
+}
+
+//==============================================================================
+void RackScroller::setRange (int firstShown, int numShown, int total)
+{
+    if (first == firstShown && shown == numShown && count == total)
+        return;
+    first = firstShown;
+    shown = numShown;
+    count = total;
+    repaint();
+}
+
+juce::Rectangle<float> RackScroller::thumb() const
+{
+    const auto slot = getLocalBounds().toFloat();
+    const auto unit = slot.getHeight() / (float) juce::jmax (1, count);
+    return slot.withY (slot.getY() + unit * (float) first).withHeight (unit * (float) shown).reduced (2.0f);
+}
+
+void RackScroller::paint (juce::Graphics& g)
+{
+    // A dark slot with the units shown lit in the neon gradient, like a lit key's surround.
+    const auto slot = getLocalBounds().toFloat();
+    const auto r = slot.getWidth() * 0.5f;
+    g.setColour (juce::Colour (0xff09070a));
+    g.fillRoundedRectangle (slot, r);
+    g.setColour (juce::Colours::black.withAlpha (0.8f));
+    g.drawRoundedRectangle (slot.reduced (0.5f), r, 1.0f);
+    const auto lit = thumb();
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xffff2d6f), lit.getX(), lit.getY(),
+                                             ParagonColours::accent, lit.getX(), lit.getBottom(), false));
+    g.fillRoundedRectangle (lit, lit.getWidth() * 0.5f);
+}
+
+void RackScroller::mouseDown (const juce::MouseEvent& e)
+{
+    const auto unit = (float) getHeight() / (float) juce::jmax (1, count);
+    const auto lit = thumb().expanded (2.0f);   // (its whole width, and a little above and below)
+    if (e.position.y >= lit.getY() && e.position.y <= lit.getBottom())
+        grabOffset = (e.position.y - (float) first * unit) / unit;   // dragged from where it was grabbed
+    else
+    {
+        grabOffset = (float) shown * 0.5f;   // clicked beside it: the lit part centred on the click
+        mouseDrag (e);
+    }
+}
+
+void RackScroller::mouseDrag (const juce::MouseEvent& e)
+{
+    const auto unit = (float) getHeight() / (float) juce::jmax (1, count);
+    const auto wanted = juce::jlimit (0, count - shown, juce::roundToInt (e.position.y / unit - grabOffset));
+    if (wanted != first && onScroll)
+        onScroll (wanted);
 }
 
 //==============================================================================
@@ -222,7 +281,7 @@ MainView::MainView (ParagonX1AudioProcessor& processorToShow)
     // The cluster's labels are printed in red, as in the mockup.
     for (auto* label : { &undoLabel, &redoLabel, &bypassLabel, &oracleLabel })
     {
-        styleInkLabel (*label, 9.5f);
+        styleInkLabel (*label, 13.0f);   // (0.27.0: was 9.5)
         label->setColour (juce::Label::textColourId, ParagonColours::glow.darker (0.15f));
     }
 
@@ -272,6 +331,10 @@ MainView::MainView (ParagonX1AudioProcessor& processorToShow)
                       &rigLevelKnob, &presenceKnob, &rigLevelLabel, &presenceLabel };
     for (auto& rack : racks)
         processorPage.push_back (rack.get());
+    processorPage.push_back (&rackScroller);
+    rackScroller.onScroll = [this] (int first) { setFirstRack (first); };
+    rackScroller.setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    rackScroller.setTooltip ("Four of the six units show at a time: drag, or use the mouse wheel over the rack, to see the others");
     for (auto* component : processorPage)
         addAndMakeVisible (component);
 
@@ -292,6 +355,8 @@ MainView::MainView (ParagonX1AudioProcessor& processorToShow)
 
     signalChain.onSelect = [this] (int block)
     {
+        if (block < (int) racks.size())
+            showRackUnit (block);   // (0.27.0: in view when its page closes)
         if (block == dominionBlock)
             showPage (Page::dominion);
         else if (block == compBlock)
@@ -379,6 +444,7 @@ void MainView::showPage (Page newPage)
 
     for (auto* component : processorPage)
         component->setVisible (newPage == Page::processor);
+    layoutRacks();   // (only the units in view)
     rigBrowser.setVisible (newPage == Page::presets);
     settingsPage.setVisible (newPage == Page::settings);
     eqPage.setVisible (newPage == Page::eq);
@@ -544,6 +610,66 @@ void MainView::paint (juce::Graphics& g)
     g.drawHorizontalLine (juce::roundToInt (64.0f * mockScale), 0.0f, (float) getWidth());
 }
 
+void MainView::layoutRacks()
+{
+    // The units shown sit on the four rows; the others are hidden (they draw nothing and take no clicks).
+    for (size_t i = 0; i < racks.size(); ++i)
+    {
+        const auto row = (int) i - firstRack;
+        const auto inView = row >= 0 && row < numRackRows;
+        if (inView)
+            racks[i]->setBounds (rackRow (row).toNearestInt());
+        racks[i]->setVisible (inView && page == Page::processor);
+    }
+    const auto top = rackRow (0), bottom = rackRow (numRackRows - 1);
+    rackScroller.setBounds (juce::Rectangle<float> (top.getRight() + 6.0f * mockScale, top.getY(), 10.0f * mockScale,
+                                                    bottom.getBottom() - top.getY()).toNearestInt());
+    rackScroller.setRange (firstRack, numRackRows, (int) racks.size());
+}
+
+void MainView::setFirstRack (int first)
+{
+    first = juce::jlimit (0, (int) racks.size() - numRackRows, first);
+    if (first == firstRack)
+        return;
+    firstRack = first;
+    layoutRacks();
+}
+
+void MainView::showRackUnit (int unit)
+{
+    if (unit < firstRack)
+        setFirstRack (unit);
+    else if (unit >= firstRack + numRackRows)
+        setFirstRack (unit - numRackRows + 1);
+}
+
+void MainView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
+{
+    // Over the rack (a knob keeps the wheel for itself): a unit per notch, a trackpad's small steps added up.
+    const auto rack = rackRow (0).getUnion (rackRow (numRackRows - 1)).getUnion (rackScroller.getBounds().toFloat());
+    if (page != Page::processor || ! rack.contains (e.getEventRelativeTo (this).position))
+        return;
+    const auto delta = wheel.deltaY;   // (as JUCE's own scrolling views read it)
+    constexpr float perUnit = 0.25f;
+    if (std::abs (delta) >= perUnit)
+    {
+        // A mouse wheel's notch (about 0.47 on Windows): exactly one unit, nothing left over
+        // (a leftover would make every other notch scroll two).
+        wheelTravel = 0.0f;
+        setFirstRack (firstRack + (delta > 0.0f ? -1 : 1));
+        return;
+    }
+    if (wheelTravel * delta < 0.0f)
+        wheelTravel = 0.0f;   // (turned the other way: start again)
+    wheelTravel += delta;   // a trackpad's small steps, added up
+    if (std::abs (wheelTravel) >= perUnit)
+    {
+        setFirstRack (firstRack + (wheelTravel > 0.0f ? -1 : 1));
+        wheelTravel = 0.0f;
+    }
+}
+
 void MainView::resized()
 {
     // Header
@@ -570,7 +696,7 @@ void MainView::resized()
     PedalBody::Geometry geometry;
     // The face plate sits inside the rim with the same rim showing all round.
     geometry.face = local (mockF (faceLeft, 94, faceRight, faceBottom));
-    for (int row = 0; row < (int) racks.size(); ++row)   // a raised panel for each row, its rack unit on it
+    for (int row = 0; row < numRackRows; ++row)   // a raised panel for each row shown, its rack unit on it
         geometry.sections.push_back (local (rackRow (row)));
     geometry.badge = local (mockF (196, 117, 394, 207));
 
@@ -584,14 +710,14 @@ void MainView::resized()
     display.setBounds (mock (displayLeft, 108, displayRight, 202));
     rigUp.setBounds (mock (displayRight + 33, 130, displayRight + 55, 150));
     rigDown.setBounds (mock (displayRight + 33, 168, displayRight + 55, 188));
-    pedalSave.setBounds (mock (displayLeft + 60, 209, displayLeft + 126, 227));
-    pedalSaveAs.setBounds (mock (displayLeft + 212, 209, displayLeft + 296, 227));
+    pedalSave.setBounds (mock (displayLeft + 56, 207, displayLeft + 126, 230));
+    pedalSaveAs.setBounds (mock (displayLeft + 212, 207, displayLeft + 300, 230));
 
     // UNDO REDO BYPASS ORACLE between the badge and the display: a red label printed above each key.
     const auto placeKey = [] (juce::Label& label, juce::Button& button, int column)
     {
         const auto x = clusterX[column];
-        label.setBounds (mock (x - 28, clusterLabelY, x + 28, clusterLabelY + 14));
+        label.setBounds (mock (x - 31, clusterLabelY - 4, x + 31, clusterLabelY + 15));
         button.setBounds (mock (x - 18, clusterButtonY, x + 18, clusterButtonY + 19));
     };
     placeKey (undoLabel, undoPedal, 0);
@@ -606,8 +732,7 @@ void MainView::resized()
     presenceLabel.setBounds (mock (1380, 196, 1500, 214));
 
     // The six rack units, each on its row's panel.
-    for (size_t i = 0; i < racks.size(); ++i)
-        racks[i]->setBounds (rackRow ((int) i).toNearestInt());
+    layoutRacks();
 
     signalChain.setBounds (mock (12, 832, 1662, 930));
 

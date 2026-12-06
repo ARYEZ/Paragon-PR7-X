@@ -73,6 +73,7 @@ public:
 
     // Positions inside the unit, scaled from its drawn size (1332 x 132).
     static constexpr float referenceWidth = 1332.0f, referenceHeight = 132.0f;
+    static constexpr float lettering = 1.6f;   // the printed lettering against its first size (0.27.0)
 
     void paint (juce::Graphics&) override;
     void resized() override;
