@@ -64,6 +64,17 @@ private:
 //   middle:  INPUT | the unit: the display along the top, then six rack units
 //            (ECHELON, DOMINION, CONSTRICTOR, MARS, BINARY, GUILLOTINE), one to a row | OUTPUT
 //   bottom:  SIGNAL CHAIN
+// MOCKUP (not released): the rack's scroll bar: which of the six units show.
+class RackScroller final : public juce::Component
+{
+public:
+    void setRange (int firstShown, int numShown, int total) { first = firstShown; shown = numShown; count = total; repaint(); }
+    void paint (juce::Graphics&) override;
+
+private:
+    int first = 0, shown = 4, count = 6;
+};
+
 class MainView final : public juce::Component,
                        private juce::ChangeListener,
                        private juce::Timer
@@ -135,6 +146,8 @@ private:
     // chain's order. Each one's POWER footswitch turns it on or off; its
     // name and EDIT open its page.
     std::array<std::unique_ptr<RackUnit>, 6> racks;
+    RackScroller rackScroller;
+    int firstRack = 0;   // MOCKUP: the top unit shown
 
     // The tuner's note for the screen
     TunerReader tunerReader;

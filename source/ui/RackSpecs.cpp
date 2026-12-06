@@ -63,8 +63,8 @@ namespace
     void line (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> area, float size)
     {
         g.setColour (orange);
-        g.setFont (juce::FontOptions (size));
-        g.drawText (text, area, juce::Justification::centredLeft, false);
+        g.setFont (juce::FontOptions (size * 1.25f));   // MOCKUP: the screens' lettering 1.25 times larger
+        g.drawFittedText (text, area.toNearestInt().expanded (0, juce::roundToInt (size * 0.15f)), juce::Justification::centredLeft, 1, 0.6f);
     }
 
     // The right-hand column of a readout: lines of text from the top.

@@ -157,6 +157,7 @@ void RackUnit::paint (juce::Graphics& g)
     // For fonts and strokes: the smaller of the two stretches, so a shorter
     // unit (six rows since 0.22.0) keeps its lettering inside its height.
     const auto scale = juce::jmin ((float) getWidth() / referenceWidth, (float) getHeight() / referenceHeight);
+    const auto text = scale * 1.4f;   // MOCKUP: the printed lettering 1.4 times larger
     const auto ink = Finish::ink(), red = Finish::printedRed();
 
     // Rack screws at both ends: chrome, slotted, set into the panel.
@@ -190,15 +191,15 @@ void RackUnit::paint (juce::Graphics& g)
         g.setGradientFill (ParagonLookAndFeel::menuHighlight (name.withWidth (width)));
         g.setFont (font);
         g.drawText (spec.name, name, juce::Justification::bottomLeft, false);
-        g.setFont (juce::FontOptions (10.5f * scale, juce::Font::bold));
+        g.setFont (juce::FontOptions (10.5f * text, juce::Font::bold));
         ParagonLookAndFeel::drawStampedText (g, spec.kind, at (214.0f, 66.0f, 196.0f, 14.0f), juce::Justification::centredLeft, ink);
-        g.setFont (juce::FontOptions (9.0f * scale, juce::Font::bold));
+        g.setFont (juce::FontOptions (9.0f * text, juce::Font::bold));
         ParagonLookAndFeel::drawStampedText (g, spec.series, at (214.0f, 86.0f, 196.0f, 12.0f), juce::Justification::centredLeft, red);
     }
 
     // The ladder: the unit's LED bars, lit up to the reading.
     {
-        g.setFont (juce::FontOptions (8.5f * scale, juce::Font::bold));
+        g.setFont (juce::FontOptions (8.5f * text, juce::Font::bold));
         ParagonLookAndFeel::drawStampedText (g, spec.ladderTitle, at (418.0f, 18.0f, 48.0f, 12.0f), juce::Justification::centredLeft, red);
         for (size_t i = 0; i < spec.ladderMarks.size(); ++i)
         {
@@ -225,26 +226,30 @@ void RackUnit::paint (juce::Graphics& g)
     {
         const auto x = 874.0f + 60.0f * (float) i;
         ParagonLookAndFeel::drawNeonBar (g, at (x + 9.0f, 38.0f, 24.0f, 7.0f), keyLit[i]);
-        g.setFont (juce::FontOptions (9.0f * scale, juce::Font::bold));
-        ParagonLookAndFeel::drawStampedText (g, spec.keys[i].label, at (x - 10.0f, 82.0f, 62.0f, 13.0f), juce::Justification::centred, ink);
+        auto keyFont = juce::FontOptions (9.0f * text, juce::Font::bold);
+        const auto labelArea = at (x - 2.0f, 82.0f, 46.0f, 13.0f);
+        if (const auto w = (float) juce::GlyphArrangement::getStringWidthInt (keyFont, spec.keys[i].label); w > labelArea.getWidth() + 8.0f * scale)
+            keyFont = keyFont.withHeight (keyFont.getHeight() * (labelArea.getWidth() + 8.0f * scale) / w);   // (AUTO GAIN: smaller, to stay under its key)
+        g.setFont (keyFont);
+        ParagonLookAndFeel::drawStampedText (g, spec.keys[i].label, labelArea.expanded (4.0f * scale, 0.0f), juce::Justification::centred, ink);
     }
 
     // The knobs' names above and values below.
     for (size_t i = 0; i < knobs.size(); ++i)
     {
         const auto x = 1064.0f + 82.0f * (float) i;
-        g.setFont (juce::FontOptions (9.5f * scale, juce::Font::bold));
+        g.setFont (juce::FontOptions (9.5f * text, juce::Font::bold));
         ParagonLookAndFeel::drawStampedText (g, spec.knobs[i].label, at (x - 14.0f, 16.0f, 88.0f, 14.0f), juce::Justification::centred, ink);
         if (auto* p = state.getParameter (spec.knobs[i].parameterId))
         {
-            g.setFont (juce::FontOptions (10.5f * scale, juce::Font::bold));
+            g.setFont (juce::FontOptions (10.5f * text, juce::Font::bold));
             ParagonLookAndFeel::drawStampedText (g, p->getCurrentValueAsText(), at (x - 14.0f, 98.0f, 88.0f, 14.0f), juce::Justification::centred, red);
         }
     }
 
     // Under EDIT: its preset or style, on a small screen of its own.
     {
-        g.setFont (juce::FontOptions (8.5f * scale, juce::Font::bold));
+        g.setFont (juce::FontOptions (8.5f * text, juce::Font::bold));
         ParagonLookAndFeel::drawStampedText (g, spec.footTitle, at (1224.0f, 60.0f, 86.0f, 12.0f), juce::Justification::centred, red);
         const auto glass = LedDisplay::paintScreen (g, at (1222.0f, 74.0f, 90.0f, 34.0f), 0.4f * scale);
         g.setColour (LedDisplay::ledOrange);

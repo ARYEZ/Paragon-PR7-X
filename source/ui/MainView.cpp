@@ -51,13 +51,15 @@ namespace
 
     // Since 0.22.0, six rack units share the four rows' height (the owner's
     // Option A): each a little shorter, in the chain's order.
-    constexpr int numRackRows = 6;
+    // MOCKUP: four of the six show at a time, at their full size; the rest scroll into view.
+    constexpr int numRackRows = 4;
+    constexpr float scrollLane = 22.0f;   // the scroll bar's lane at the rows' right
     juce::Rectangle<float> rackRow (int row)
     {
         const auto top = rowPanel (0).getY(), bottom = rowPanel (3).getBottom();
         const auto gap = 4.0f * mockScale;
         const auto h = (bottom - top - gap * (float) (numRackRows - 1)) / (float) numRackRows;
-        return rowPanel (0).withY (top + (h + gap) * (float) row).withHeight (h);
+        return rowPanel (0).withTrimmedRight (scrollLane * mockScale).withY (top + (h + gap) * (float) row).withHeight (h);
     }
 
     void styleInkLabel (juce::Label& label, float size)
@@ -67,6 +69,23 @@ namespace
         label.setJustificationType (juce::Justification::centred);
         label.setInterceptsMouseClicks (false, false);
     }
+}
+
+//==============================================================================
+void RackScroller::paint (juce::Graphics& g)
+{
+    // A dark slot with the shown part lit in the neon gradient, like a lit key's surround.
+    const auto slot = getLocalBounds().toFloat();
+    const auto r = slot.getWidth() * 0.5f;
+    g.setColour (juce::Colour (0xff09070a));
+    g.fillRoundedRectangle (slot, r);
+    g.setColour (juce::Colours::black.withAlpha (0.8f));
+    g.drawRoundedRectangle (slot.reduced (0.5f), r, 1.0f);
+    const auto unit = slot.getHeight() / (float) juce::jmax (1, count);
+    const auto thumb = slot.withY (slot.getY() + unit * (float) first).withHeight (unit * (float) shown).reduced (2.0f);
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xffff2d6f), thumb.getX(), thumb.getY(),
+                                             ParagonColours::accent, thumb.getX(), thumb.getBottom(), false));
+    g.fillRoundedRectangle (thumb, thumb.getWidth() * 0.5f);
 }
 
 //==============================================================================
@@ -222,7 +241,7 @@ MainView::MainView (ParagonX1AudioProcessor& processorToShow)
     // The cluster's labels are printed in red, as in the mockup.
     for (auto* label : { &undoLabel, &redoLabel, &bypassLabel, &oracleLabel })
     {
-        styleInkLabel (*label, 9.5f);
+        styleInkLabel (*label, 13.0f);   // MOCKUP: was 9.5
         label->setColour (juce::Label::textColourId, ParagonColours::glow.darker (0.15f));
     }
 
@@ -272,6 +291,7 @@ MainView::MainView (ParagonX1AudioProcessor& processorToShow)
                       &rigLevelKnob, &presenceKnob, &rigLevelLabel, &presenceLabel };
     for (auto& rack : racks)
         processorPage.push_back (rack.get());
+    processorPage.push_back (&rackScroller);
     for (auto* component : processorPage)
         addAndMakeVisible (component);
 
@@ -570,7 +590,9 @@ void MainView::resized()
     PedalBody::Geometry geometry;
     // The face plate sits inside the rim with the same rim showing all round.
     geometry.face = local (mockF (faceLeft, 94, faceRight, faceBottom));
-    for (int row = 0; row < (int) racks.size(); ++row)   // a raised panel for each row, its rack unit on it
+    firstRack = juce::jlimit (0, (int) racks.size() - numRackRows,
+                              juce::SystemStats::getEnvironmentVariable ("PARAGON_MOCK_FIRST_RACK", "0").getIntValue());
+    for (int row = 0; row < numRackRows; ++row)   // a raised panel for each row shown, its rack unit on it
         geometry.sections.push_back (local (rackRow (row)));
     geometry.badge = local (mockF (196, 117, 394, 207));
 
@@ -584,14 +606,14 @@ void MainView::resized()
     display.setBounds (mock (displayLeft, 108, displayRight, 202));
     rigUp.setBounds (mock (displayRight + 33, 130, displayRight + 55, 150));
     rigDown.setBounds (mock (displayRight + 33, 168, displayRight + 55, 188));
-    pedalSave.setBounds (mock (displayLeft + 60, 209, displayLeft + 126, 227));
-    pedalSaveAs.setBounds (mock (displayLeft + 212, 209, displayLeft + 296, 227));
+    pedalSave.setBounds (mock (displayLeft + 56, 207, displayLeft + 126, 230));
+    pedalSaveAs.setBounds (mock (displayLeft + 212, 207, displayLeft + 300, 230));
 
     // UNDO REDO BYPASS ORACLE between the badge and the display: a red label printed above each key.
     const auto placeKey = [] (juce::Label& label, juce::Button& button, int column)
     {
         const auto x = clusterX[column];
-        label.setBounds (mock (x - 28, clusterLabelY, x + 28, clusterLabelY + 14));
+        label.setBounds (mock (x - 31, clusterLabelY - 4, x + 31, clusterLabelY + 15));
         button.setBounds (mock (x - 18, clusterButtonY, x + 18, clusterButtonY + 19));
     };
     placeKey (undoLabel, undoPedal, 0);
@@ -607,7 +629,16 @@ void MainView::resized()
 
     // The six rack units, each on its row's panel.
     for (size_t i = 0; i < racks.size(); ++i)
-        racks[i]->setBounds (rackRow ((int) i).toNearestInt());
+    {
+        const auto row = (int) i - firstRack;
+        racks[i]->setBounds (row >= 0 && row < numRackRows ? rackRow (row).toNearestInt() : juce::Rectangle<int>());
+    }
+    {
+        const auto top = rackRow (0), bottom = rackRow (numRackRows - 1);
+        rackScroller.setBounds (juce::Rectangle<float> (top.getRight() + 6.0f * mockScale, top.getY(), 10.0f * mockScale,
+                                                        bottom.getBottom() - top.getY()).toNearestInt());
+        rackScroller.setRange (firstRack, numRackRows, (int) racks.size());
+    }
 
     signalChain.setBounds (mock (12, 832, 1662, 930));
 
